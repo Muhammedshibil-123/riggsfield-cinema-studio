@@ -1,3 +1,4 @@
+import { Dialog as NavigationDialog } from "@base-ui/react/dialog"
 import { APP_NAME } from "@shared/branding"
 import {
   useCallback,
@@ -12,6 +13,7 @@ import {
   FolderInput,
   Heart,
   Loader2,
+  Menu,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -184,14 +186,14 @@ function HomeState({
         style={{ backgroundImage: HERO_GLOW }}
       />
 
-      <div className="relative flex w-full flex-col items-center gap-12 px-6 pt-16 pb-16">
+      <div className="relative flex w-full flex-col items-center gap-8 px-3 py-8 sm:gap-12 sm:px-6 sm:py-16">
         <div
           ref={promptRef}
           className="flex w-full min-w-0 flex-col items-center gap-8"
         >
           <div className="flex flex-col items-center gap-5">
             <HeroComposition images={images} alt={`Recent ${APP_NAME} outputs`} />
-            <h1 className="max-w-[640px] text-center text-q-accent-lg-bold uppercase">
+            <h1 className="max-w-[640px] text-center text-2xl font-bold uppercase sm:text-q-accent-lg-bold">
               {title}
             </h1>
           </div>
@@ -234,7 +236,7 @@ function ProjectsPage({
   onOpenProject,
 }: { projects: MyProjectsProject[] } & ProjectCallbacks) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-6 pb-16">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-4 pb-16 sm:px-6 sm:pt-6">
       <MyProjects
         title="All projects"
         projects={projects}
@@ -291,7 +293,7 @@ function FeedState({
         <UserGenerations {...feed} />
       </div>
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-4 pt-24 pb-4"
+        className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-2 pt-12 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:pt-24 sm:pb-4"
         style={{
           backgroundImage:
             "linear-gradient(to bottom, transparent 0%, var(--background) 100%)",
@@ -435,6 +437,18 @@ function ConfirmDialog({
   )
 }
 
+const COMPACT_LAYOUT = "(width < 1024px)"
+
+function isCompactLayout() {
+  return window.matchMedia(COMPACT_LAYOUT).matches
+}
+
+function subscribeToCompactLayout(onChange: () => void) {
+  const query = window.matchMedia(COMPACT_LAYOUT)
+  query.addEventListener("change", onChange)
+  return () => query.removeEventListener("change", onChange)
+}
+
 export interface StudioTemplateProps {
   /** Product name in the sidebar header. */
   title?: string
@@ -452,6 +466,8 @@ export function StudioTemplate({
   /** Where "Back" returns to from inside a project. */
   const [mainView, setMainView] = useState<MainView>({ kind: "all" })
   const [collapsed, setCollapsed] = useState(false)
+  const [navigationOpen, setNavigationOpen] = useState(false)
+  const compact = useSyncExternalStore(subscribeToCompactLayout, isCompactLayout)
   const [prompt, setPrompt] = useState("")
   const [media, setMedia] = useState<MediaItem[]>([])
   const [keyOpen, setKeyOpen] = useState(false)
@@ -677,6 +693,7 @@ export function StudioTemplate({
   }, [count, currency, inrPerUsd, model, mounted, settings])
 
   const changeView = useCallback((next: StudioView) => {
+    setNavigationOpen(false)
     setView(next)
     if (next.kind !== "project" && next.kind !== "trash") setMainView(next)
     else if (next.kind === "trash" && !next.projectId) setMainView({ kind: "all" })
@@ -1089,8 +1106,7 @@ export function StudioTemplate({
     onOpenProject: (p) => changeView({ kind: "project", projectId: p.id }),
   }
 
-  return (
-    <div className="flex h-dvh overflow-hidden bg-background">
+  const sidebar = (
       <StudioSidebar
         title={title}
         view={view}
@@ -1104,12 +1120,37 @@ export function StudioTemplate({
         onDeleteProject={deleteProject}
         onMoveProject={moveProject}
         onMoveRun={moveRun}
-        collapsed={collapsed}
-        onCollapsedChange={setCollapsed}
+        collapsed={!compact && collapsed}
+        onCollapsedChange={compact ? () => setNavigationOpen(false) : setCollapsed}
         keyStatus={keyStatus}
-        onOpenKey={() => setKeyOpen(true)}
+        onOpenKey={() => {
+          setNavigationOpen(false)
+          setKeyOpen(true)
+        }}
       />
-      <main className="relative flex min-w-0 flex-1 flex-col">
+  )
+
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden bg-background lg:flex-row">
+      {compact ? (
+        <header className="flex shrink-0 items-center gap-2 border-b border-white/10 px-2 py-1">
+          <NavigationDialog.Root open={navigationOpen} onOpenChange={setNavigationOpen}>
+            <NavigationDialog.Trigger
+              render={<Button variant="ghost" className="size-11" aria-label="Open navigation"><Menu /></Button>}
+            />
+            <NavigationDialog.Portal>
+              <NavigationDialog.Backdrop className="fixed inset-0 z-40 bg-black/60" />
+              <NavigationDialog.Popup className="fixed inset-y-0 left-0 z-50 outline-none">
+                <NavigationDialog.Title className="sr-only">Studio navigation</NavigationDialog.Title>
+                {sidebar}
+              </NavigationDialog.Popup>
+            </NavigationDialog.Portal>
+          </NavigationDialog.Root>
+          <span className="min-w-0 flex-1 text-sm font-semibold">{title}</span>
+          <AppSettingsButton compact />
+        </header>
+      ) : sidebar}
+      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {view.kind === "home" ? (
           <HomeState
             title={headline}
@@ -1205,7 +1246,7 @@ export function StudioTemplate({
         }
       />
       <Toaster />
-      <AppSettingsButton />
+      {!compact && <AppSettingsButton />}
       <KeyDialog
         open={keyOpen}
         onOpenChange={setKeyOpen}

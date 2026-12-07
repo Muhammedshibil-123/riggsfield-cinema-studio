@@ -25,7 +25,7 @@ import {
 } from "@/lib/studio/preferences"
 
 /** Floating gear in the bottom-right corner: app-wide preferences. */
-export function AppSettingsButton() {
+export function AppSettingsButton({ compact = false }: { compact?: boolean }) {
   const currency = usePreferences((s) => s.currency)
   const inrPerUsd = usePreferences((s) => s.inrPerUsd)
   const setCurrency = usePreferences((s) => s.setCurrency)
@@ -41,7 +41,7 @@ export function AppSettingsButton() {
             type="button"
             aria-label="Settings"
             title="Settings"
-            className="fixed right-4 bottom-4 z-40 flex size-10 items-center justify-center rounded-full border border-white/10 bg-sidebar text-muted-foreground shadow-lg transition-colors hover:bg-white/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className={`${compact ? "shrink-0" : "fixed right-4 bottom-4 z-40"} flex size-11 items-center justify-center rounded-full border border-white/10 bg-sidebar text-muted-foreground shadow-lg transition-colors hover:bg-white/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}
           >
             <Settings className="size-5" />
           </button>

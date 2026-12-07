@@ -46,7 +46,7 @@ import { PromptBox } from "./prompt-box"
 /* ── shared popover shell ──────────────────────────────────────────────────── */
 
 const popupClass =
-  "q-dropdown-content flex max-h-(--available-height) flex-col overflow-y-auto p-1.5 outline-none"
+  "q-dropdown-content flex max-w-(--available-width) max-h-(--available-height) flex-col overflow-y-auto p-1.5 outline-none"
 
 /** A dock chip that opens a popover, with a hover tooltip naming the setting. */
 export function ChipPopover({

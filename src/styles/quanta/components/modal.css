@@ -52,6 +52,11 @@
   max-height: calc(100dvh - var(--hf-space-1600));
   padding: var(--hf-space-200); /* 8px */
 
+  @media (max-width: 40rem), (max-height: 32rem) {
+    width: min(var(--q-modal-width), calc(100% - 1rem));
+    max-height: calc(100dvh - 1rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+
   background-color: var(--hf-color-background-glass);
   backdrop-filter: blur(var(--hf-space-1000)); /* 40px — Figma _Modal background blur */
   /* Figma _Modal (1976:1460) carries no border — only the Glass effect. */

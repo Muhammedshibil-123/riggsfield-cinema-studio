@@ -77,7 +77,7 @@ function SelectBox({
         selected
           ? "border-primary bg-primary text-primary-foreground opacity-100"
           : "border-white/70 bg-black/30 text-transparent backdrop-blur-sm hover:border-white",
-        !selected && !selecting && "opacity-0 group-hover/tile:opacity-100"
+        !selected && !selecting && "opacity-100 [@media(hover:hover)]:opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100"
       )}
       onClick={(event) => {
         event.stopPropagation()
@@ -242,7 +242,7 @@ function GalleryTileComponent({
           className="size-full"
         />
         {selectBox}
-        <div className="absolute top-2 right-2 z-[2] flex flex-col gap-1.5 opacity-0 transition-opacity group-hover/tile:opacity-100">
+        <div className="absolute top-2 right-2 z-[2] flex flex-col gap-1.5 opacity-100 transition-opacity [@media(hover:hover)]:opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100">
           {onRecreate && !inTrash ? (
             <button
               type="button"

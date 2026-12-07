@@ -217,7 +217,7 @@ export function AssetLibraryModal({
             variant="pill"
             value={tab}
             onValueChange={(v) => setTab(v as Tab)}
-            className="flex-1"
+            className="min-w-0 flex-1 overflow-x-auto"
           >
             <TabsList>
               {TABS.filter(
@@ -236,12 +236,12 @@ export function AssetLibraryModal({
         </div>
 
         <DialogBody>
-          <div className="flex h-[595px] flex-col gap-px overflow-clip rounded-q-400">
+          <div className="flex h-[min(595px,65dvh)] min-h-0 flex-col gap-px overflow-clip rounded-q-400">
             <div className="flex shrink-0 items-center gap-2 bg-q-transparent-light-05 p-2">
               <div className="flex flex-1 items-center gap-2 px-1 text-q-caption-sm-medium text-q-text-secondary">
                 {visible.length} {visible.length === 1 ? "element" : "elements"}
               </div>
-              <div className="flex w-48 items-center">
+              <div className="flex w-1/2 max-w-48 items-center">
                 <Input
                   aria-label="Search assets"
                   placeholder="Search"
@@ -285,7 +285,7 @@ export function AssetLibraryModal({
                   }
                 />
               ) : (
-                <div className="grid grid-cols-3 gap-[3px] sm:grid-cols-4 lg:grid-cols-5">
+                <div className="grid grid-cols-2 gap-[3px] min-[420px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5">
                   {canUploadHere ? (
                     <UploadCard
                       uploading={uploading}
