@@ -7,8 +7,8 @@
 
 /** Bump the version when the HTML changes, so hosts drop their cached copy. */
 export const preview = {
-  uri: "ui://riggsfield/generation-card-v3.html",
-  name: "Riggsfield generation card",
+  uri: "ui://ai-film-studio/generation-card-v4.html",
+  name: "Ai FIlm Studio generation card",
   description: "Shows generated images and videos in the chat.",
   mimeType: "text/html;profile=mcp-app",
 }
@@ -336,7 +336,7 @@ new ResizeObserver(() => {
 }).observe(document.body);
 
 request("ui/initialize", {
-  appInfo: { name: "Riggsfield generation card", version: "2.0.0" },
+  appInfo: { name: "Ai FIlm Studio generation card", version: "2.0.0" },
   appCapabilities: {},
   protocolVersion: "2026-01-26",
 }).then((result) => {

@@ -1,4 +1,4 @@
-# Riggsfield Cinema Studio setup
+# Ai FIlm Studio setup
 
 ## 1. Install
 ```
@@ -6,7 +6,7 @@ npm install
 ```
 
 ## 2. Supabase (database + login)
-1. Create a free Supabase project named `riggsfield-cinema-studio`.
+1. Create a free Supabase project named `ai-film-studio`.
 2. Enable the Data API and automatic RLS. Leave automatic API access to new tables off. In SQL Editor, run the files in `supabase/migrations` in numerical order: `0001_init.sql`, `0002_folder_ownership.sql`, and `0003_data_api_grants.sql`. Run each migration once.
 3. Project Settings → API: copy the **Project URL**, the **anon/publishable key** and the **service_role key**.
 4. Put the URL and anon key in `wrangler.jsonc` → `vars` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`). Both are public.

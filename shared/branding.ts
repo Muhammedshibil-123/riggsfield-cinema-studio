@@ -1,1 +1,1 @@
-export const APP_NAME = "Riggsfield Cinema Studio"
+export const APP_NAME = "Ai FIlm Studio"
