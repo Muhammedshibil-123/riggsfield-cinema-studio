@@ -5,6 +5,7 @@ import { APP_NAME } from "../../shared/branding"
  * it runs on a free Worker with almost no CPU.
  */
 import { errorMessage, HttpError } from "../lib/errors"
+import { PREVIEW_TOOLS, preview, previewHtml, previewMeta, previewResourceDomains } from "./preview"
 import { ValidationError, validate } from "./schema"
 import { TOOLS, TOOLS_BY_NAME } from "./tools"
 import type { ToolContext } from "./types"
@@ -12,7 +13,7 @@ import type { ToolContext } from "./types"
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 const SERVER_INFO = { name: "riggsfield-cinema-studio", title: APP_NAME, version: "1.0.0" }
 const INSTRUCTIONS = `Controls ${APP_NAME}: create images and videos with their own saved API keys, organise results in projects and folders, and change settings.
-- generate returns at once; call check_generations to get result links.
+- generate returns at once and shows a live card in the chat that turns into the image or video when it is ready; do not poll for the user. Call check_generations only when you need the status or result links yourself. get_generation shows an earlier result as a card again.
 - Each generation costs money on the user's provider account. Confirm before many or expensive runs (estimate_cost helps).
 - Ask before delete_generations_forever or delete_folder.
 - API keys are added on the website only.`
@@ -70,7 +71,7 @@ async function handleMessage(message: unknown, ctx: ToolContext): Promise<JsonRp
         id,
         result: {
           protocolVersion,
-          capabilities: { tools: { listChanged: false } },
+          capabilities: { resources: {}, tools: { listChanged: false } },
           serverInfo: SERVER_INFO,
           instructions: INSTRUCTIONS,
         },
@@ -89,13 +90,32 @@ async function handleMessage(message: unknown, ctx: ToolContext): Promise<JsonRp
             description: tool.description,
             inputSchema: tool.inputSchema,
             annotations: tool.annotations,
+            ...(PREVIEW_TOOLS.has(tool.name) ? { _meta: previewMeta } : {}),
           })),
         },
       }
     case "tools/call":
       return { jsonrpc: "2.0", id, result: await callTool(message.params, ctx) }
     case "resources/list":
-      return { jsonrpc: "2.0", id, result: { resources: [] } }
+      return { jsonrpc: "2.0", id, result: { resources: [preview] } }
+    case "resources/read":
+      if (message.params?.uri !== preview.uri) return rpcError(id, -32002, "Unknown resource.")
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          contents: [
+            {
+              uri: preview.uri,
+              mimeType: preview.mimeType,
+              text: previewHtml,
+              _meta: { ui: { csp: { resourceDomains: previewResourceDomains }, prefersBorder: false } },
+            },
+          ],
+        },
+      }
+    case "resources/templates/list":
+      return { jsonrpc: "2.0", id, result: { resourceTemplates: [] } }
     case "prompts/list":
       return { jsonrpc: "2.0", id, result: { prompts: [] } }
     default:

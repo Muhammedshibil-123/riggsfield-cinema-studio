@@ -421,6 +421,7 @@
   .q-prompt-box { flex-direction: column; align-items: stretch; padding: var(--hf-space-100); }
   .q-prompt-box-mode-rail { flex-direction: row; width: max-content; }
   .q-prompt-box-mode { width: 3.75rem; height: 2.75rem; }
+  .q-prompt-box-dock { width: 100%; flex: 0 0 auto; }
   .q-prompt-box-dock-surface { flex-wrap: wrap; }
   .q-prompt-box-body { flex-basis: 100%; }
   .q-prompt-box-generate { width: 100%; height: 3rem; padding: var(--hf-space-300); }

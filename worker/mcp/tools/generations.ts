@@ -72,7 +72,7 @@ export const generationTools = [
     name: "generate",
     title: "Generate image or video",
     description:
-      "Start an image or video generation with the user's own saved API key (it costs money on their provider account). Settings not given use the user's saved defaults for that model, then the model defaults. Returns at once with generation ids: call check_generations to get the result links (videos usually take 1-5 minutes).",
+      "Start an image or video generation with the user's own saved API key (it costs money on their provider account). Settings not given use the user's saved defaults for that model, then the model defaults. Returns at once with generation ids and shows a live card in the chat that updates itself when the result is ready (videos usually take 1-5 minutes).",
     inputSchema: s.object(
       {
         model_id: s.string("Model id from list_models, e.g. kling-3-pro or vivix-w1.2."),
@@ -126,7 +126,9 @@ export const generationTools = [
         )
       return {
         started: rows.map((row) => ({ id: row.id, model: row.model_label, status: row.status })),
-        next_step: "Call check_generations with these ids in a minute or two.",
+        generations: rows.map((row) => formatGeneration(row)),
+        next_step:
+          "A live card in the chat shows the result when it is ready. Call check_generations with these ids only if you need the links yourself.",
         website: ctx.origin,
       }
     },

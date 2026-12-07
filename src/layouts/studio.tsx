@@ -186,18 +186,18 @@ function HomeState({
         style={{ backgroundImage: HERO_GLOW }}
       />
 
-      <div className="relative flex w-full flex-col items-center gap-8 px-3 py-8 sm:gap-12 sm:px-6 sm:py-16">
+      <div className="relative flex w-full min-w-0 flex-col items-center gap-6 px-3 py-5 sm:gap-12 sm:px-6 sm:py-16">
         <div
           ref={promptRef}
           className="flex w-full min-w-0 flex-col items-center gap-8"
         >
-          <div className="flex flex-col items-center gap-5">
+          <div className="flex w-full min-w-0 flex-col items-center gap-3 sm:gap-5">
             <HeroComposition images={images} alt={`Recent ${APP_NAME} outputs`} />
-            <h1 className="max-w-[640px] text-center text-2xl font-bold uppercase sm:text-q-accent-lg-bold">
+            <h1 className="w-full max-w-[640px] text-balance break-words px-1 text-center text-[clamp(1.25rem,5.5vw,1.5rem)] font-bold uppercase sm:text-q-accent-lg-bold">
               {title}
             </h1>
           </div>
-          <StudioPromptBox {...dock} />
+          <StudioPromptBox {...dock} className="w-full min-w-0 max-w-[1000px]" />
         </div>
 
         <MyProjects
@@ -437,7 +437,7 @@ function ConfirmDialog({
   )
 }
 
-const COMPACT_LAYOUT = "(width < 1024px)"
+const COMPACT_LAYOUT = "(max-width: 1023.98px)"
 
 function isCompactLayout() {
   return window.matchMedia(COMPACT_LAYOUT).matches
