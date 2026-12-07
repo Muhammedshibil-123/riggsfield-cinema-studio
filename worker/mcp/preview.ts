@@ -7,7 +7,7 @@
 
 /** Bump the version when the HTML changes, so hosts drop their cached copy. */
 export const preview = {
-  uri: "ui://ai-film-studio/generation-card-v4.html",
+  uri: "ui://ai-film-studio/generation-card-v5.html",
   name: "Ai FIlm Studio generation card",
   description: "Shows generated images and videos in the chat.",
   mimeType: "text/html;profile=mcp-app",
@@ -75,12 +75,12 @@ const POLL_MS = 6000, POLL_LIMIT_MS = 20 * 60 * 1000;
 let nextId = 1;
 const waiting = new Map();
 function post(message) { parent.postMessage(Object.assign({ jsonrpc: "2.0" }, message), "*"); }
-function request(method, params) {
+function request(method, params, timeout = 60000) {
   const id = nextId++;
   post({ id, method, params: params || {} });
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject });
-    setTimeout(() => { if (waiting.delete(id)) reject(new Error("timeout")); }, 60000);
+    setTimeout(() => { if (waiting.delete(id)) reject(new Error("Claude did not confirm the request.")); }, timeout);
   });
 }
 function notify(method, params) { post({ method, params: params || {} }); }
@@ -264,39 +264,73 @@ function fromToolResult(params) {
   if (params.isError) { root.replaceChildren(el("p", "note", (params.content && params.content[0] && params.content[0].text) || "Something went wrong.")); return; }
   if (data.capture) { void captureFrame(data.capture); return; }
   if (Array.isArray(data.references)) {
-    const file = el("input"); file.type="file"; file.accept="image/png,image/jpeg,image/webp,image/gif";
-    const name = el("input"); name.placeholder="Reference name"; name.maxLength=160;
-    function select(options) {
-      const node=el("select");
-      for (const value of options) node.append(el("option","",value));
+    const file = el("input");
+    file.type = "file";
+    file.accept = "image/png,image/jpeg,image/webp,image/gif";
+    file.setAttribute("aria-label", "Reference image");
+    const name = el("input");
+    name.placeholder = "Reference name";
+    name.maxLength = 160;
+    name.setAttribute("aria-label", "Reference name");
+    function select(label, options) {
+      const node = el("select");
+      node.setAttribute("aria-label", label);
+      for (const value of options) node.append(el("option", "", value));
       return node;
     }
-    const category=select(["character","prop","location","frame"]), provider=select(["vivix","higgsfield"]);
-    const upload=el("button","primary","Upload reference"), page=el("button","","Open library"), note=el("p","note","");
-    page.onclick=()=>openLink(data.upload_page);
-    upload.onclick=async()=>{
-      const image=file.files?.[0], label=name.value.trim();
-      if(!image || !label){note.textContent="Choose an image and enter a reference name.";return;}
-      if(image.size>1048576){note.textContent="Open the library to upload images larger than 1 MB.";return;}
-      upload.disabled=true;
+    const category = select("Reference type", ["character", "prop", "location", "frame"]);
+    const provider = select("Upload provider", ["vivix", "higgsfield"]);
+    const upload = el("button", "primary", "Upload reference");
+    const page = el("button", "", "Open library");
+    const note = el("p", "note", "Choose an image to upload.");
+    note.setAttribute("role", "status");
+    const list = el("div");
+    const addToList = (sheet) => list.append(el("p", "note", sheet.category + " · " + sheet.name));
+    for (const sheet of data.references) addToList(sheet);
+    page.onclick = () => {
+      request("ui/open-link", { url: data.upload_page }, 5000).catch(() => {
+        note.textContent = "Open this address in your browser: " + data.upload_page;
+      });
+    };
+    file.onchange = () => {
+      const image = file.files?.[0];
+      if (image && !name.value.trim()) name.value = image.name.replace(/\\.[^.]+$/, "").slice(0, 160);
+      note.textContent = image ? "Selected " + image.name : "Choose an image to upload.";
+    };
+    upload.onclick = async () => {
+      const image = file.files?.[0];
+      if (!image) { note.textContent = "Choose an image first."; return; }
+      const label = name.value.trim() || image.name.replace(/\\.[^.]+$/, "").slice(0, 160);
+      if (image.size > 1048576) { note.textContent = "This file exceeds 1 MB. Use Open library to upload it."; return; }
+      upload.disabled = true;
+      upload.textContent = "Uploading…";
+      note.textContent = "Sending " + image.name + " to " + provider.value + "…";
       try {
-        const encoded=await new Promise((resolve,reject)=>{
-          const reader=new FileReader();
-          reader.onload=()=>resolve(String(reader.result).split(",")[1]);
-          reader.onerror=()=>reject(new Error("Could not read the image."));
+        const encoded = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(",")[1]);
+          reader.onerror = () => reject(new Error("Could not read the image."));
+          reader.onabort = () => reject(new Error("Reading the image was cancelled."));
           reader.readAsDataURL(image);
         });
-        const args={data:encoded,content_type:image.type,name:label,category:category.value,provider:provider.value};
-        if(data.project_id)args.project_id=data.project_id;
-        const result=await request("tools/call",{name:"upload_story_reference",arguments:args});
-        if(result.isError)throw new Error(result.content?.[0]?.text||"Upload failed.");
-        note.textContent="Saved "+label+". Claude can find it in the library.";
-        file.value="";name.value="";
-      } catch(error){note.textContent=error.message||"Upload failed. Try Open library.";}
-      finally{upload.disabled=false;}
+        const args = { data: encoded, content_type: image.type, name: label, category: category.value, provider: provider.value };
+        if (data.project_id) args.project_id = data.project_id;
+        const result = await request("tools/call", { name: "upload_story_reference", arguments: args }, 30000);
+        if (result?.isError) throw new Error(result.content?.[0]?.text || "Upload failed.");
+        const saved = result?.structuredContent;
+        if (!saved?.id) throw new Error("Claude did not return a saved reference ID.");
+        addToList(saved);
+        note.textContent = "Saved " + saved.name + ". Claude can now find it by name.";
+        file.value = "";
+        name.value = "";
+      } catch (error) {
+        note.textContent = (error?.message || "Upload could not be confirmed.") + " Check the library before retrying.";
+      } finally {
+        upload.disabled = false;
+        upload.textContent = "Upload reference";
+      }
     };
-    root.replaceChildren(name,category,provider,file,upload,page,note);
-    for (const sheet of data.references) root.append(el("p","note",sheet.category + " · " + sheet.name));
+    root.replaceChildren(name, category, provider, file, upload, note, page, list);
     return;
   }
   if (Array.isArray(data.generations)) upsert(data.generations);
