@@ -7,7 +7,7 @@
 
 /** Bump the version when the HTML changes, so hosts drop their cached copy. */
 export const preview = {
-  uri: "ui://ai-film-studio/generation-card-v5.html",
+  uri: "ui://ai-film-studio/generation-card-v6.html",
   name: "Ai FIlm Studio generation card",
   description: "Shows generated images and videos in the chat.",
   mimeType: "text/html;profile=mcp-app",
@@ -37,8 +37,13 @@ export const previewHtml = /* html */ `<!doctype html>
   --accent:#d8ff3a;--accent-text:#141414;--danger:light-dark(#b42318,#ff8a80)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}html,body{margin:0;background:transparent}
-body{font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
+body{display:flex;flex-direction:column;gap:10px;font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
+main:empty{display:none}
 main{display:flex;flex-direction:column;gap:10px}
+#references:not([hidden]){display:grid;gap:10px;margin:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+#references .note{margin:0;overflow-wrap:anywhere}
+#references input,#references select{width:100%;min-width:0;padding:7px;color:var(--text);background:var(--stage);border:1px solid var(--line);border-radius:6px}
+.ref-actions{display:flex;flex-wrap:wrap;gap:8px}
 .card{background:var(--bg);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .stage{position:relative;display:flex;justify-content:center;background:var(--stage);min-height:120px}
 .stage img,.stage video{display:block;max-width:100%;max-height:460px;object-fit:contain}
@@ -61,10 +66,11 @@ button:disabled{opacity:.5;cursor:default}
   white-space:pre-wrap;overflow-wrap:anywhere}
 .note{color:var(--muted);padding:4px 2px}
 </style></head>
-<body><main aria-live="polite"><p class="note">Loading…</p></main>
+<body><main aria-live="polite"><p class="note">Loading…</p></main><section id="references" aria-label="Story references" hidden></section>
 <script>
 "use strict";
 const root = document.querySelector("main");
+const referencePanel = document.querySelector("#references");
 const ICONS = {
   video: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3"/></svg>',
   image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>',
@@ -146,14 +152,30 @@ function card(row, url) {
   const open = el("button", "", "Open"), save = el("button", "primary", "Download");
   open.disabled = save.disabled = !url;
   open.onclick = save.onclick = () => openLink(url);
-  const refs=el("button","","References");
-  refs.onclick=async()=>{
-    refs.disabled=true;
-    try{
-      const result=await request("tools/call",{name:"list_story_references",arguments:row.folder_id?{project_id:row.folder_id}:{}});
-      fromToolResult(result);
-    } catch(error){article.append(el("p","note",error.message||"Could not open references."));}
-    finally{refs.disabled=false;}
+  const refs = el("button", "", "References");
+  refs.setAttribute("aria-controls", "references");
+  refs.onclick = async () => {
+    if (!referencePanel.hidden) {
+      referencePanel.hidden = true;
+      return;
+    }
+    refs.disabled = true;
+    refs.textContent = "Opening…";
+    try {
+      const result = await request("tools/call", {
+        name: "list_story_references",
+        arguments: row.folder_id ? { project_id: row.folder_id } : {},
+      }, 15000);
+      if (!Array.isArray(result?.structuredContent?.references)) {
+        throw new Error(result?.content?.[0]?.text || "Could not load references.");
+      }
+      showReferences(result.structuredContent, true);
+    } catch (error) {
+      article.append(el("p", "note", error?.message || "Could not open references."));
+    } finally {
+      refs.disabled = false;
+      refs.textContent = "References";
+    }
   };
   bar.append(open, save, refs);
   article.append(bar);
@@ -258,12 +280,7 @@ async function captureFrame(job) {
   finally{video.removeAttribute("src");video.load();}
 }
 
-function fromToolResult(params) {
-  const data = params && params.structuredContent;
-  if (!data) { root.replaceChildren(el("p", "note", (params && params.content && params.content[0] && params.content[0].text) || "Preview unavailable.")); return; }
-  if (params.isError) { root.replaceChildren(el("p", "note", (params.content && params.content[0] && params.content[0].text) || "Something went wrong.")); return; }
-  if (data.capture) { void captureFrame(data.capture); return; }
-  if (Array.isArray(data.references)) {
+function showReferences(data, canClose) {
     const file = el("input");
     file.type = "file";
     file.accept = "image/png,image/jpeg,image/webp,image/gif";
@@ -330,7 +347,25 @@ function fromToolResult(params) {
         upload.textContent = "Upload reference";
       }
     };
-    root.replaceChildren(name, category, provider, file, upload, note, page, list);
+    const actions = el("div", "ref-actions");
+    actions.append(upload, page);
+    if (canClose) {
+      const close = el("button", "", "Close");
+      close.onclick = () => { referencePanel.hidden = true; };
+      actions.append(close);
+    }
+    referencePanel.replaceChildren(name, category, provider, file, actions, note, list);
+    referencePanel.hidden = false;
+}
+
+function fromToolResult(params) {
+  const data = params && params.structuredContent;
+  if (!data) { root.replaceChildren(el("p", "note", (params && params.content && params.content[0] && params.content[0].text) || "Preview unavailable.")); return; }
+  if (params.isError) { root.replaceChildren(el("p", "note", (params.content && params.content[0] && params.content[0].text) || "Something went wrong.")); return; }
+  if (data.capture) { void captureFrame(data.capture); return; }
+  if (Array.isArray(data.references)) {
+    if (!order.length) root.replaceChildren();
+    showReferences(data, order.length > 0);
     return;
   }
   if (Array.isArray(data.generations)) upsert(data.generations);
@@ -365,7 +400,7 @@ addEventListener("message", (event) => {
 
 let lastHeight = 0;
 new ResizeObserver(() => {
-  const height = Math.ceil(document.documentElement.scrollHeight);
+  const height = Math.max(1, Math.ceil(document.body.getBoundingClientRect().height));
   if (height !== lastHeight) { lastHeight = height; notify("ui/notifications/size-changed", { height }); }
 }).observe(document.body);
 
