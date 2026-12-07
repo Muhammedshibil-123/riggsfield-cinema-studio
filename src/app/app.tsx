@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 
+import { ReferenceLibrary } from "./reference-library"
 import { SignIn } from "@/auth/sign-in"
 import { signOut, useAuth } from "@/auth/use-auth"
 import { StudioTemplate } from "@/layouts/studio"
@@ -43,5 +44,6 @@ export function App() {
       setLoad({ userId, state: "error", message: errorText(error) })
     }
   }} onRetry={() => setAttempt((n) => n + 1)} />
+  if (window.location.pathname === "/references") return <ReferenceLibrary key={userId} />
   return <StudioTemplate key={userId} />
 }

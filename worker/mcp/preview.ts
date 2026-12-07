@@ -7,7 +7,7 @@
 
 /** Bump the version when the HTML changes, so hosts drop their cached copy. */
 export const preview = {
-  uri: "ui://riggsfield/generation-card-v2.html",
+  uri: "ui://riggsfield/generation-card-v3.html",
   name: "Riggsfield generation card",
   description: "Shows generated images and videos in the chat.",
   mimeType: "text/html;profile=mcp-app",
@@ -24,7 +24,7 @@ export const previewResourceDomains = [
 ]
 
 /** Tools whose result is drawn with the card. */
-export const PREVIEW_TOOLS = new Set(["generate", "get_generation"])
+export const PREVIEW_TOOLS = new Set(["generate", "get_generation","list_story_references","capture_last_frame"])
 
 export const previewMeta = { ui: { resourceUri: preview.uri }, "ui/resourceUri": preview.uri }
 
@@ -146,7 +146,16 @@ function card(row, url) {
   const open = el("button", "", "Open"), save = el("button", "primary", "Download");
   open.disabled = save.disabled = !url;
   open.onclick = save.onclick = () => openLink(url);
-  bar.append(open, save);
+  const refs=el("button","","References");
+  refs.onclick=async()=>{
+    refs.disabled=true;
+    try{
+      const result=await request("tools/call",{name:"list_story_references",arguments:row.folder_id?{project_id:row.folder_id}:{}});
+      fromToolResult(result);
+    } catch(error){article.append(el("p","note",error.message||"Could not open references."));}
+    finally{refs.disabled=false;}
+  };
+  bar.append(open, save, refs);
   article.append(bar);
   if (row.prompt) article.append(el("p", "prompt", row.prompt));
   return article;
@@ -218,10 +227,78 @@ async function poll() {
 /* Keep the elapsed timer moving between polls. */
 setInterval(tick, 1000);
 
+let capturing = false;
+async function captureFrame(job) {
+  if(capturing)return;
+  capturing=true;
+  const note=el("p","note","Preparing continuity frame…");
+  root.replaceChildren(note);
+  const video=document.createElement("video");
+  video.crossOrigin="anonymous";video.muted=true;video.playsInline=true;
+  function waitFor(event,start){
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>finish(false),20000);
+      function finish(ok){clearTimeout(timer);video.removeEventListener(event,ready);video.removeEventListener("error",fail);ok?resolve():reject(new Error("Video frame unavailable. Upload a frame from the library instead."));}
+      function ready(){finish(true);} function fail(){finish(false);}
+      video.addEventListener(event,ready);video.addEventListener("error",fail);start();
+    });
+  }
+  try {
+    await waitFor("loadedmetadata",()=>{video.src=job.url;});
+    await waitFor("seeked",()=>{video.currentTime=Math.max(0,video.duration-0.001);});
+    const canvas=document.createElement("canvas"), scale=Math.min(1,1024/Math.max(video.videoWidth,video.videoHeight));
+    canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+    canvas.getContext("2d").drawImage(video,0,0,canvas.width,canvas.height);
+    const args={name:job.name,provider:job.provider,category:"frame",content_type:"image/jpeg",data:canvas.toDataURL("image/jpeg",0.85).split(",")[1]};
+    if(job.project_id)args.project_id=job.project_id;
+    const saved=await request("tools/call",{name:"upload_story_reference",arguments:args});
+    if(saved.isError)throw new Error(saved.content?.[0]?.text||"Frame upload failed.");
+    note.textContent="Saved continuity frame: "+job.name;
+  } catch(error){note.textContent=error.message||"Could not capture the frame.";}
+  finally{video.removeAttribute("src");video.load();}
+}
+
 function fromToolResult(params) {
   const data = params && params.structuredContent;
   if (!data) { root.replaceChildren(el("p", "note", (params && params.content && params.content[0] && params.content[0].text) || "Preview unavailable.")); return; }
   if (params.isError) { root.replaceChildren(el("p", "note", (params.content && params.content[0] && params.content[0].text) || "Something went wrong.")); return; }
+  if (data.capture) { void captureFrame(data.capture); return; }
+  if (Array.isArray(data.references)) {
+    const file = el("input"); file.type="file"; file.accept="image/png,image/jpeg,image/webp,image/gif";
+    const name = el("input"); name.placeholder="Reference name"; name.maxLength=160;
+    function select(options) {
+      const node=el("select");
+      for (const value of options) node.append(el("option","",value));
+      return node;
+    }
+    const category=select(["character","prop","location","frame"]), provider=select(["vivix","higgsfield"]);
+    const upload=el("button","primary","Upload reference"), page=el("button","","Open library"), note=el("p","note","");
+    page.onclick=()=>openLink(data.upload_page);
+    upload.onclick=async()=>{
+      const image=file.files?.[0], label=name.value.trim();
+      if(!image || !label){note.textContent="Choose an image and enter a reference name.";return;}
+      if(image.size>1048576){note.textContent="Open the library to upload images larger than 1 MB.";return;}
+      upload.disabled=true;
+      try {
+        const encoded=await new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(String(reader.result).split(",")[1]);
+          reader.onerror=()=>reject(new Error("Could not read the image."));
+          reader.readAsDataURL(image);
+        });
+        const args={data:encoded,content_type:image.type,name:label,category:category.value,provider:provider.value};
+        if(data.project_id)args.project_id=data.project_id;
+        const result=await request("tools/call",{name:"upload_story_reference",arguments:args});
+        if(result.isError)throw new Error(result.content?.[0]?.text||"Upload failed.");
+        note.textContent="Saved "+label+". Claude can find it in the library.";
+        file.value="";name.value="";
+      } catch(error){note.textContent=error.message||"Upload failed. Try Open library.";}
+      finally{upload.disabled=false;}
+    };
+    root.replaceChildren(name,category,provider,file,upload,page,note);
+    for (const sheet of data.references) root.append(el("p","note",sheet.category + " · " + sheet.name));
+    return;
+  }
   if (Array.isArray(data.generations)) upsert(data.generations);
   else if (Array.isArray(data.started)) upsert(data.started.map((s) => ({ id: s.id, model_label: s.model, status: s.status })));
   else if (data.id) upsert([data]);

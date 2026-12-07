@@ -83,3 +83,15 @@ test("Higgsfield uploads reject unsupported files before calling the provider", 
   for (const type of ["image/svg+xml", "text/html", ""]) await assert.rejects(() => client.createUpload(type), /Unsupported file type/);
   assert.equal(fetch.mock.callCount(), 0);
 });
+
+test("story reference uploads and continuity tools are discoverable with their intended visibility", async () => {
+  const res = await (await handleMcp(rpc("tools/list", {}), ctx)).json();
+  const tools = Object.fromEntries(res.result.tools.map(tool => [tool.name, tool]));
+  assert.deepEqual(tools.upload_story_reference._meta.ui.visibility, ["app"]);
+  assert.ok(tools.list_story_references._meta.ui.resourceUri);
+  assert.ok(tools.capture_last_frame._meta.ui.resourceUri);
+  assert.ok(tools.generate.inputSchema.properties.reference_ids);
+  assert.ok(tools.generate.inputSchema.properties.start_frame_id);
+  const invalid = await (await handleMcp(rpc("tools/call", {name:"generate", arguments:{model_id:"test", reference_ids:["invalid"]}}),ctx)).json();
+  assert.equal(invalid.result.isError,true);
+});

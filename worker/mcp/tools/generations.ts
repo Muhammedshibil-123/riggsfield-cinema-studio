@@ -2,12 +2,9 @@ import type { GenerationRow } from "@shared/api"
 import { inferInputMode, REFERENCE_ROLE, groupMedia } from "@shared/catalog/media-inputs"
 import type { MediaItem, MediaKind, MediaRole, ModelEntry } from "@shared/catalog/types"
 
+import { adminDb, must } from "../../lib/db"
 import { HttpError } from "../../lib/errors"
-import {
-  cancelGeneration,
-  refreshGenerations,
-  submitGeneration,
-} from "../../services/generations"
+import { cancelGeneration, refreshGenerations, submitGeneration } from "../../services/generations"
 import {
   deleteGenerations,
   folderPath,
@@ -65,6 +62,8 @@ export const generationTools = [
     model_id: string
     prompt?: string
     settings?: Record<string, unknown>
+    start_frame_id?: string
+    reference_ids?: string[]
     media?: MediaInput[]
     folder_id?: string
     count?: number
@@ -80,8 +79,10 @@ export const generationTools = [
         settings: {
           type: "object",
           properties: {},
-          description: "Model settings, e.g. {\"duration\": 10, \"aspectRatio\": \"9:16\"}. See get_model.",
+          description: 'Model settings, e.g. {"duration": 10, "aspectRatio": "9:16"}. See get_model.',
         },
+        start_frame_id: s.id("Saved continuity frame to use in the start slot."),
+        reference_ids: s.ids("Saved character, prop, location or continuity sheet IDs for this shot."),
         media: {
           type: "array",
           maxItems: 20,
@@ -91,23 +92,55 @@ export const generationTools = [
               url: s.string("Public https link to the file."),
               role: s.enum(
                 "Slot: start / end frame, reference image, video, audio or source video. Guessed when left out.",
-                ROLES
+                ROLES,
               ),
               kind: s.enum("File type. Guessed from the link when left out.", ["image", "video", "audio"]),
             },
-            ["url"]
+            ["url"],
           ),
         },
         folder_id: s.id("Folder or project to file the result into."),
         count: s.int("How many results (each is a separate paid request).", 1, 4),
       },
-      ["model_id"]
+      ["model_id"],
     ),
     annotations: { openWorldHint: true },
     async run(ctx, args) {
       const model = modelOrThrow(args.model_id)
       const saved = (await getSettings(ctx.env, ctx.userId)).model_settings[model.id] ?? {}
-      const media = toMediaItems(model, args.media ?? [])
+      const ids = [
+        ...new Set([...(args.start_frame_id ? [args.start_frame_id] : []), ...(args.reference_ids ?? [])]),
+      ]
+      const inputs = [...(args.media ?? [])]
+      if (ids.length) {
+        const sheets = must(
+          await adminDb(ctx.env)
+            .from("story_references")
+            .select("id,url")
+            .eq("user_id", ctx.userId)
+            .in("id", ids),
+        )
+        for (const id of ids) {
+          const sheet = sheets.find((row) => row.id === id)
+          if (!sheet) throw new HttpError(400, "A required story reference is missing.")
+          if (!inputs.some((item) => item.url === sheet.url))
+            inputs.push({
+              url: sheet.url,
+              kind: "image",
+              ...(id === args.start_frame_id ? { role: "start" as const } : {}),
+            })
+        }
+      }
+      const media = toMediaItems(model, inputs)
+      const mode = inferInputMode(model, media)
+      const roles = model.mediaModes?.find((item) => item.id === mode)?.roles ?? model.roles
+      for (const role of ROLES) {
+        if (media.filter((item) => item.role === role).length > (roles[role] ?? 0))
+          throw new HttpError(
+            400,
+            "The selected model cannot accept all references in this shot. Choose a compatible model or compose a shot reference image first.",
+          )
+      }
       const plane = {
         model: model.id,
         inputMode: inferInputMode(model, media),
@@ -122,7 +155,7 @@ export const generationTools = [
             plane,
             projectId: args.folder_id ?? null,
             source: "mcp",
-          })
+          }),
         )
       return {
         started: rows.map((row) => ({ id: row.id, model: row.model_label, status: row.status })),
@@ -225,7 +258,7 @@ export const generationTools = [
     description: "File generations into a folder, or take them out of every folder with folder_id null.",
     inputSchema: s.object(
       { ids: s.ids("Generation ids."), folder_id: s.nullableId("Target folder; null = no folder.") },
-      ["ids", "folder_id"]
+      ["ids", "folder_id"],
     ),
     annotations: { idempotentHint: true },
     async run(ctx, args) {
@@ -277,7 +310,7 @@ export const generationTools = [
         result_index: s.int("Which result when it has several images (0 = first).", 0, 50),
         favorite: s.bool("true to add, false to remove."),
       },
-      ["id", "favorite"]
+      ["id", "favorite"],
     ),
     annotations: { idempotentHint: true },
     async run(ctx, args) {

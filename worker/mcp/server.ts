@@ -13,6 +13,7 @@ import type { ToolContext } from "./types"
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 const SERVER_INFO = { name: "riggsfield-cinema-studio", title: APP_NAME, version: "1.0.0" }
 const INSTRUCTIONS = `Controls ${APP_NAME}: create images and videos with their own saved API keys, organise results in projects and folders, and change settings.
+- For a story or multi-shot film, break the script into shots, identify recurring cast, props and settings, then list_story_references. Generate missing character sheets and prop/location stills first, wait for completion and save_story_reference. Use the same saved reference_ids on each relevant shot. Offer the upload_page for user artwork. For continuity use capture_last_frame on the prior result and look up the saved frame by name, or use a supplied last frame or prepare a shot image using the saved sheets. Estimate the costs before a batch.
 - generate returns at once and shows a live card in the chat that turns into the image or video when it is ready; do not poll for the user. Call check_generations only when you need the status or result links yourself. get_generation shows an earlier result as a card again.
 - Each generation costs money on the user's provider account. Confirm before many or expensive runs (estimate_cost helps).
 - Ask before delete_generations_forever or delete_folder.
@@ -90,6 +91,7 @@ async function handleMessage(message: unknown, ctx: ToolContext): Promise<JsonRp
             description: tool.description,
             inputSchema: tool.inputSchema,
             annotations: tool.annotations,
+            ...(tool.name === "upload_story_reference" ? { _meta: { ui: { visibility: ["app"] } } } : {}),
             ...(PREVIEW_TOOLS.has(tool.name) ? { _meta: previewMeta } : {}),
           })),
         },

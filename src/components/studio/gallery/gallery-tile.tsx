@@ -329,7 +329,7 @@ function GalleryTileComponent({
           icon: Copy,
           onSelect: () => void copyText(item.prompt),
         }),
-        ...option(onReference && item.kind === "image", {
+        ...option(onReference, {
           id: "reference",
           label: "Use as reference",
           icon: ImagePlus,
@@ -381,7 +381,7 @@ function GalleryTileComponent({
         ...(onRecreate && !isUpload
           ? { onRecreate: () => onRecreate(item) }
           : {}),
-        ...(onReference && item.kind === "image"
+        ...(onReference
           ? { onReference: () => onReference(item) }
           : {}),
         ...(onToggleFavorite

@@ -137,6 +137,7 @@ export function AppSettingsButton({ compact = false }: { compact?: boolean }) {
               {formatMoney(1, "INR", inrPerUsd)}.
             </p>
 
+            <a href="/references" className="block underline">Characters, props and reference uploads</a>
             <ConnectorSettings />
           </div>
         </DialogBody>

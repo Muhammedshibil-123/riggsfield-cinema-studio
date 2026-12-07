@@ -186,7 +186,7 @@ async function providerCopy(url: string, provider: "higgsfield" | "vivix"): Prom
   return remote
 }
 
-async function sendToHiggsfield(blob: Blob, contentType: string): Promise<string> {
+export async function sendToHiggsfield(blob: Blob, contentType: string): Promise<string> {
   const ticket = parseUploadTicket(
     await api<HiggsfieldUploadTicket>("/api/uploads/higgsfield", { json: { contentType } }),
     contentType
@@ -202,7 +202,7 @@ async function sendToHiggsfield(blob: Blob, contentType: string): Promise<string
   return ticket.public_url
 }
 
-async function sendToVivix(blob: Blob, contentType: string, name: string): Promise<string> {
+export async function sendToVivix(blob: Blob, contentType: string, name: string): Promise<string> {
   const res = await apiFetch("/api/uploads/vivix", {
     method: "POST",
     body: blob,

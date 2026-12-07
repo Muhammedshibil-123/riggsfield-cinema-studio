@@ -886,11 +886,17 @@ export function StudioTemplate({
   }
 
   const referenceItem = (item: GalleryItem) => {
-    if (item.kind !== "image" || !item.src) return
-    addMedia("auto", [
-      { id: item.src, src: item.src, kind: "image", name: item.alt },
-    ])
-    toast("Added as a reference.")
+    const src = item.kind === "video" ? item.videoSrc : item.src
+    if (!src) return toast("This result has no usable media link.", "error")
+    const roles = inputRoles(model, inputMode)
+    const slot = item.kind === "image" && !roles.reference && roles.start ? "start"
+      : item.kind === "video" && !roles.video && roles.source ? "source" : "auto"
+    try {
+      addMedia(slot, [{ id: src, src, kind: item.kind, name: item.alt }])
+      toast("Added to prompt references.")
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Cannot attach this result.", "error")
+    }
   }
 
   const handleUpload = async (files: FileList | null) => {
