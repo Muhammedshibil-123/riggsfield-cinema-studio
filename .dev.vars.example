@@ -1,0 +1,10 @@
+# Copy to .dev.vars for local development. Never commit .dev.vars.
+# In production set these with: npx wrangler secret put <NAME>
+
+# Supabase > Project Settings > API keys > service_role (secret) key.
+SUPABASE_SERVICE_ROLE_KEY=
+
+# Encrypts users' saved API keys. Make one with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+# Never change it after users save keys, or their saved keys stop working.
+KEYS_ENCRYPTION_SECRET=

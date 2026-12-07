@@ -1,0 +1,16 @@
+# Touches the database once a day so the free Supabase project is not paused.
+name: keep-alive
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call /api/health
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          test -n "$SITE_URL" || { echo "Set the SITE_URL repository variable"; exit 1; }
+          curl --fail --silent --show-error --retry 3 --retry-delay 20 "$SITE_URL/api/health"

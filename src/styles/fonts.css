@@ -1,0 +1,12 @@
+/* Self-hosted fonts (bundled by Vite, no Google Fonts request). theme.css
+   reads these variables, which Next's next/font used to define. */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+:root {
+  --font-inter: "Inter Variable";
+  --font-space-grotesk: "Space Grotesk Variable";
+  --font-ibm-plex-mono: "IBM Plex Mono";
+}

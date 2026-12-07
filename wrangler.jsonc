@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "riggsfield-cinema-studio",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/mcp", "/mcp/*"]
+  },
+  "observability": { "enabled": false },
+  // Public values. Secrets (SUPABASE_SERVICE_ROLE_KEY, KEYS_ENCRYPTION_SECRET)
+  // go in .dev.vars locally and `wrangler secret put` in production.
+  "vars": {
+    "SUPABASE_URL": "https://YOUR-PROJECT.supabase.co",
+    "SUPABASE_ANON_KEY": "YOUR-SUPABASE-ANON-OR-PUBLISHABLE-KEY",
+    "HF_API_BASE_URL": "https://api.higgsfield.ai"
+  }
+}
