@@ -42,5 +42,6 @@ export async function signInWithEmail(email: string): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
-  await supabase().auth.signOut()
+  const { error } = await supabase().auth.signOut({ scope: "local" })
+  if (error) throw error
 }

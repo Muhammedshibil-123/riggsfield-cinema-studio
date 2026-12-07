@@ -12,8 +12,8 @@
   // Public values. Secrets (SUPABASE_SERVICE_ROLE_KEY, KEYS_ENCRYPTION_SECRET)
   // go in .dev.vars locally and `wrangler secret put` in production.
   "vars": {
-    "SUPABASE_URL": "https://YOUR-PROJECT.supabase.co",
-    "SUPABASE_ANON_KEY": "YOUR-SUPABASE-ANON-OR-PUBLISHABLE-KEY",
+    "SUPABASE_URL": "https://kyrubbvxnblwgaedpgyf.supabase.co",
+    "SUPABASE_ANON_KEY": "sb_publishable_AWp8yASKvLm4lIzX88uDKA_c_1bt1Zc",
     "HF_API_BASE_URL": "https://api.higgsfield.ai"
   }
 }

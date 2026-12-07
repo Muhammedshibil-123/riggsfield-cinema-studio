@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 
 import { SignIn } from "@/auth/sign-in"
-import { useAuth } from "@/auth/use-auth"
+import { signOut, useAuth } from "@/auth/use-auth"
 import { StudioTemplate } from "@/layouts/studio"
 import { errorText } from "@/lib/api"
 import { startSync, stopSync } from "@/lib/studio/sync"
@@ -29,12 +29,19 @@ export function App() {
       .catch((caught: unknown) => alive && setLoad({ userId, state: "error", message: errorText(caught) }))
     return () => {
       alive = false
+      stopSync()
     }
   }, [userId, attempt])
 
   if (!ready) return <Splash />
   if (!userId) return <SignIn />
   if (!load || load.userId !== userId || load.state === "loading") return <Splash label="Loading your studio…" />
-  if (load.state === "error") return <ErrorScreen message={load.message} onRetry={() => setAttempt((n) => n + 1)} />
+  if (load.state === "error") return <ErrorScreen message={load.message} onLogout={async () => {
+    try {
+      await signOut()
+    } catch (error) {
+      setLoad({ userId, state: "error", message: errorText(error) })
+    }
+  }} onRetry={() => setAttempt((n) => n + 1)} />
   return <StudioTemplate key={userId} />
 }

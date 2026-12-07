@@ -11,7 +11,7 @@ export function Splash({ label = "Loading…" }: { label?: string }) {
   )
 }
 
-export function ErrorScreen({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function ErrorScreen({ message, onRetry, onLogout }: { message: string; onRetry?: () => void; onLogout?: () => Promise<void> }) {
   return (
     <main className="flex min-h-svh items-center justify-center bg-background px-4">
       <div className="flex max-w-sm flex-col items-center gap-4 text-center">
@@ -20,6 +20,7 @@ export function ErrorScreen({ message, onRetry }: { message: string; onRetry?: (
         <Button variant="outline" onClick={onRetry ?? (() => window.location.reload())}>
           Try again
         </Button>
+        {onLogout && <Button variant="outline" onClick={onLogout}>Log out</Button>}
       </div>
     </main>
   )

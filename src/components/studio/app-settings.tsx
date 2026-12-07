@@ -1,6 +1,8 @@
 import { useState } from "react"
 import { LogOut, Settings } from "lucide-react"
 
+import { toast } from "./toaster"
+import { errorText } from "@/lib/api"
 import { signOut, useAuth } from "@/auth/use-auth"
 import { ConnectorSettings } from "@/components/studio/connector-settings"
 
@@ -61,7 +63,7 @@ export function AppSettingsButton() {
               </div>
               <button
                 type="button"
-                onClick={() => void signOut()}
+                onClick={() => void signOut().catch((error) => toast(errorText(error)))}
                 className="flex items-center gap-1.5 text-q-caption-sm-medium text-q-text-secondary hover:text-foreground"
               >
                 <LogOut className="size-4" /> Sign out

@@ -19,6 +19,7 @@ const HISTORY_LIMIT = 1000
 /** Re-read everything when the tab comes back after this long (live updates can be missed while asleep). */
 const STALE_MS = 60_000
 
+let revision = 0
 let channel: RealtimeChannel | null = null
 let lastLoad = 0
 let userId: string | null = null
@@ -42,7 +43,7 @@ function sortProjects(rows: ProjectRow[]) {
 /** Reads the user's folders, history and settings from Supabase. */
 export async function loadAll(): Promise<void> {
   if (!userId) return
-  const owner = userId
+  const current = revision
   lastLoad = Date.now()
   const db = supabase()
   const [projects, generations, settings] = await Promise.all([
@@ -50,7 +51,7 @@ export async function loadAll(): Promise<void> {
     db.from("generations").select().order("created_at", { ascending: false }).limit(HISTORY_LIMIT),
     db.from("user_settings").select().maybeSingle(),
   ])
-  if (owner !== userId) return
+  if (current !== revision) return
   const error = projects.error ?? generations.error ?? settings.error
   if (error) throw new Error(error.message)
   useProjects.setState({ projects: sortProjects(projects.data as ProjectRow[]) })
@@ -89,15 +90,16 @@ function onVisible() {
 /** Loads the signed-in user's data and keeps it live. */
 export async function startSync(id: string): Promise<void> {
   stopSync()
+  const current = revision
   userId = id
   await selectUploadAccount(id)
-  if (userId !== id) return
+  if (revision !== current) return
   onReloadRequest(() => void loadAll().catch((caught) => console.error("[sync]", caught)))
   await loadAll()
-  if (userId !== id) return
+  if (revision !== current) return
   const filter = `user_id=eq.${id}`
   channel = supabase()
-    .channel(`studio-${id}`)
+    .channel(`studio-${id}-${crypto.randomUUID()}`)
     .on("postgres_changes", { event: "*", schema: "public", table: "projects", filter }, onProject)
     .on("postgres_changes", { event: "DELETE", schema: "public", table: "projects" }, onProject)
     .on("postgres_changes", { event: "*", schema: "public", table: "generations", filter }, onGeneration)
@@ -115,6 +117,7 @@ export async function startSync(id: string): Promise<void> {
 
 /** Signing out: stop listening and forget the previous user's data. */
 export function stopSync(): void {
+  revision++
   selectUploadAccount()
   if (channel) void supabase().removeChannel(channel)
   channel = null
